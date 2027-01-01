@@ -7,6 +7,11 @@ android/local.properties
 *.iml
 .idea/
 
+# Local tooling and generated caches
+node_modules/
+.cache/
+.pnpm-store/
+
 # Python
 __pycache__/
 *.pyc

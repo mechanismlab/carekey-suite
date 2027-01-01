@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="医键住院管理的多级菜单、功能状态、源码证据与下一步需求地图">
+  <title>{{TITLE}} · 菜单需求地图</title>
+  <style>
+{{STYLES}}
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#detail">跳到节点详情</a>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">医</div>
+        <div class="brand-copy">
+          <p class="eyebrow">OPENSPEC · MENU REQUIREMENTS MAP</p>
+          <h1 id="projectTitle">{{TITLE}}</h1>
+          <p class="brand-subtitle">菜单结构 · 实现状态 · 源码证据 · 下一步需求</p>
+        </div>
+      </div>
+      <div class="topbar-actions" aria-label="文件与编辑操作">
+        <span id="draftBadge" class="source-badge">源数据</span>
+        <button id="importButton" class="button button-ghost" type="button">导入 JSON</button>
+        <button id="exportButton" class="button button-ghost" type="button">导出 JSON</button>
+        <button id="resetButton" class="button button-ghost" type="button">恢复源数据</button>
+        <button id="modeButton" class="button button-primary" type="button" aria-pressed="false">进入编辑模式</button>
+      </div>
+    </header>
+
+    <section class="overview" aria-labelledby="overviewHeading">
+      <div class="overview-copy">
+        <div class="section-kicker" id="overviewHeading">当前项目快照</div>
+        <div id="metaChips" class="meta-chips"></div>
+        <p id="projectSummary" class="project-summary"></p>
+        <details class="scope-note">
+          <summary>这份地图怎样判断“已实现”与“下一步”</summary>
+          <p id="sourceNote"></p>
+        </details>
+      </div>
+      <div id="statsGrid" class="stats-grid" aria-label="节点与需求统计"></div>
+    </section>
+
+    <section class="toolbar" aria-label="搜索与筛选">
+      <label class="search-box" for="searchInput">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input id="searchInput" type="search" placeholder="搜索菜单、功能、需求编号或证据说明…" autocomplete="off">
+      </label>
+      <label class="select-box" for="statusFilter">
+        <span>实现状态</span>
+        <select id="statusFilter"></select>
+      </label>
+      <label class="select-box" for="reachFilter">
+        <span>可达性</span>
+        <select id="reachFilter"></select>
+      </label>
+      <div class="toolbar-result">
+        <span id="resultCount" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <main class="workspace">
+      <aside class="tree-panel" aria-labelledby="treeHeading">
+        <div class="panel-heading">
+          <div>
+            <p class="panel-kicker">STRUCTURE</p>
+            <h2 id="treeHeading">菜单结构</h2>
+          </div>
+          <button id="collapseAllButton" class="mini-action" type="button">折叠到一级</button>
+        </div>
+        <div id="treeLegend" class="tree-legend"></div>
+        <nav id="tree" class="tree" aria-label="多级菜单树"></nav>
+        <div id="treeEmpty" class="empty-state" hidden>
+          <strong>没有匹配的节点</strong>
+          <span>换一个关键字，或把筛选改回“全部”。</span>
+        </div>
+        <div class="tree-footnote">
+          <p><strong>提示：</strong>点击节点查看需求；点击箭头展开或收起。编辑模式下可从右侧新增子节点与需求。</p>
+        </div>
+      </aside>
+
+      <section id="detail" class="detail-panel" aria-live="polite" tabindex="-1">
+        <div id="detailContent"></div>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <span>生成来源：tools/menu-map/data/menu-map.json</span>
+      <span>离线可用 · 草稿保存在当前浏览器 · 写回仓库前请先导出并运行检查</span>
+    </footer>
+  </div>
+
+  <input id="importInput" type="file" accept="application/json,.json" hidden>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script id="menu-map-source" type="application/json">{{SOURCE_JSON}}</script>
+  <script>
+{{APP_SCRIPT}}
+  </script>
+</body>
+</html>

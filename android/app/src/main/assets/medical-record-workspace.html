@@ -490,6 +490,43 @@
       color:var(--ink);
       font-size:9.5px;
     }
+    .consent-plans-section[hidden] { display:none; }
+    .plan-field {
+      margin-top:8px;
+      padding:10px;
+      border:1px solid var(--line);
+      border-radius:10px;
+      background:white;
+    }
+    .plan-field.recommended {
+      border-color:#b8d7cc;
+      background:linear-gradient(135deg,#f1f8f5,#fbfdfc);
+    }
+    .plan-field-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:5px; }
+    .plan-field-head label { flex:1; margin:0; }
+    .plan-remove-button {
+      border:0;
+      padding:3px 5px;
+      border-radius:6px;
+      background:transparent;
+      color:var(--red);
+      font-size:8px;
+      font-weight:800;
+    }
+    .plan-remove-button:hover { background:var(--red-soft); }
+    .consent-plan-add {
+      width:100%;
+      min-height:36px;
+      margin-top:8px;
+      border:1px dashed #b7d2c8;
+      border-radius:9px;
+      background:var(--primary-pale);
+      color:var(--primary-deep);
+      font-size:9px;
+      font-weight:850;
+    }
+    .consent-plan-add:hover { border-color:#8bb7a7; background:var(--primary-soft); }
+    .plan-help { margin:7px 0 0; color:var(--faint); font-size:8px; line-height:1.55; }
     .consent-tools { display:flex; align-items:center; gap:9px; margin-top:9px; }
     .web-toggle { display:flex; align-items:center; gap:5px; color:var(--muted); font-size:8px; }
     .web-toggle input { accent-color:var(--primary); }
@@ -960,7 +997,7 @@
             <header class="document-head">
               <div class="document-heading">
                 <h3>手术同意书</h3>
-                <p>医生确认手术方案 · 汇总全部资料后生成告知内容</p>
+                <p>医生填写治疗方案 · 汇总全部资料后生成告知内容</p>
               </div>
               <div class="document-actions">
                 <button class="icon-action" title="打印预览" onclick="showToast('手术同意书打印预览')">
@@ -987,7 +1024,7 @@
               </div>
               <div id="surgeryPlanSections"></div>
               <div class="section-block">
-                <div class="section-title-row"><h4 class="section-title">手术相关风险</h4><span class="required">重点风险</span></div>
+                <div class="section-title-row"><h4 class="section-title">手术风险</h4><span class="required">推荐方案</span></div>
                 <p class="section-copy" id="surgeryRisks"></p>
                 <div class="source-strip" style="margin:8px 0 0"><span>检索依据：</span><b>患者资料</b><b>手术方案</b><b id="researchSourceLabel">联网资料待核对</b></div>
                 <div class="prompt-row">
@@ -1068,7 +1105,7 @@
         <button class="type-option" onclick="createDocument('preop-discussion')"><strong>术前讨论</strong><span>术中术后风险与特殊术前准备</span></button>
         <button class="type-option" onclick="createDocument('preop-summary')"><strong>术前小结</strong><span>手术困难、并发症预防与术前查看</span></button>
         <button class="type-option" onclick="createDocument('operation')"><strong>手术记录</strong><span>手术经过、术中所见与标本</span></button>
-        <button class="type-option" onclick="createDocument('consent')"><strong>手术同意书</strong><span>方案比较、疾病介绍与相关风险</span></button>
+        <button class="type-option" onclick="createDocument('consent')"><strong>手术同意书</strong><span>疾病介绍、治疗方案比较与手术风险</span></button>
         <button class="type-option" onclick="createDocument('discharge')"><strong>出院小结</strong><span>诊疗经过、出院诊断与医嘱</span></button>
         <button class="type-option" onclick="createDocument('difficult')"><strong>疑难病例讨论</strong><span>讨论目的、意见与结论</span></button>
         <button class="type-option disabled" disabled><strong>其他</strong><span>暂不开放</span></button>
@@ -1090,6 +1127,13 @@
         <span class="config-type-source">将读取左侧已保存的患者资料和依赖文书</span>
       </div>
 
+      <section class="config-section consent-plans-section" id="consentPlansSection" hidden>
+        <div class="config-section-title"><strong>治疗方案（按顺序填写）</strong><span>第 1 个是推荐方案，其后是备选方案</span></div>
+        <div id="treatmentPlanFields"></div>
+        <button class="consent-plan-add" id="addTreatmentPlanButton" type="button" onclick="addTreatmentPlanField()">＋ 添加备选方案</button>
+        <p class="plan-help">每个方案只填写名称或简述；优点、缺点和风险由模型依据左侧患者资料生成。生成时严格保持这里的顺序，方案不得为空或重复。</p>
+      </section>
+
       <section class="config-section">
         <div class="config-section-title"><strong>本次输出栏目</strong><span>取消勾选后不输出该栏目</span></div>
         <div class="module-options" id="configModules"></div>
@@ -1110,13 +1154,13 @@
 
       <section class="config-section">
         <div class="config-section-title"><strong>补充自然语言资料</strong><span>与左侧全部资料一起作为本次事实来源</span></div>
-        <textarea class="custom-prompt" id="supplementalNarrativeInput" placeholder="例如生成手术同意书时：我想优先做某某手术，备选方案是某某方法；患者家属更关心恢复时间和再次手术风险。这里写的所有内容仍会和左侧已保存资料一起分析。"></textarea>
+        <textarea class="custom-prompt" id="supplementalNarrativeInput" placeholder="例如：补充患者合并症、麻醉评估或家属关注点。生成手术同意书时，具体治疗方案请在上方“治疗方案（按顺序填写）”中录入；这里写的所有内容仍会和左侧已保存资料一起分析。"></textarea>
       </section>
 
       <section class="config-section">
         <div class="config-section-title"><strong>附加输出要求</strong><span>仅作用于本次文书</span></div>
         <textarea class="custom-prompt" id="customPromptInput" placeholder="例如：只保留与本次诊疗相关的内容；中医辨证需要引经据典；鉴别诊断至少列出三项。"></textarea>
-        <label class="remember-row"><input type="checkbox" id="rememberPromptCheck"> 记住此文书类型的栏目和提示词</label>
+        <label class="remember-row"><input type="checkbox" id="rememberPromptCheck"> 记住此文书类型的栏目、治疗方案和提示词</label>
         <label class="research-row"><input type="checkbox" id="onlineResearchToggle"> <span>允许联网检索医学指南、综述和公开病例，仅用于补充鉴别诊断参考。检索结果会标注为外部资料，仍需医生核对。</span></label>
       </section>
 
@@ -1393,6 +1437,7 @@
           prompts: [],
           customPrompt: "",
           supplementalNarrative: "",
+          treatmentPlans: [],
           onlineResearch: false
         },
         sections,
@@ -1433,7 +1478,7 @@
       "preop-discussion": ["术中及术后可能出现的风险及应对措施", "特殊的术前准备内容"],
       "preop-summary": ["手术困难和预防并发症的措施及注意事项", "手术者术前查看患者相关情况"],
       operation: ["一般项目", "术前诊断", "术中诊断", "手术名称", "术者及助手", "麻醉方式", "手术经过", "术中所见", "标本处理", "术后处理"],
-      consent: ["疾病介绍", "方案比较", "手术相关风险"],
+      consent: ["疾病介绍", "治疗方案比较", "手术风险"],
       discharge: ["入院情况", "入院诊断", "诊疗经过", "出院诊断", "出院情况", "出院医嘱", "复诊建议"],
       difficult: ["讨论时间与地点", "参加人员", "病例摘要", "讨论目的", "各发言人意见", "讨论结论", "后续诊疗计划"]
     };
@@ -1552,9 +1597,65 @@
       openOutputConfig(type);
     }
 
+    function initialTreatmentPlans(remembered) {
+      const saved = Array.isArray(remembered?.treatmentPlans)
+        ? remembered.treatmentPlans.map(value => String(value || "").trim())
+        : [];
+      const plans = saved.length ? saved.slice() : ["", ""];
+      while (plans.length < 2) plans.push("");
+      return plans;
+    }
+
+    function collectTreatmentPlans() {
+      return Array.from(document.querySelectorAll(".treatment-plan-input"))
+        .map(input => input.value.trim());
+    }
+
+    function renderTreatmentPlanFields(plans) {
+      const values = Array.isArray(plans) && plans.length ? plans.slice() : ["", ""];
+      while (values.length < 2) values.push("");
+      const container = document.getElementById("treatmentPlanFields");
+      container.innerHTML = values.map((plan, index) => {
+        const recommended = index === 0;
+        const roleLabel = recommended ? "推荐方案（第 1 个）" : `备选方案 ${index + 1}`;
+        const trailing = recommended
+          ? `<span class="recommended-badge">推荐</span>`
+          : `<button class="plan-remove-button" type="button" onclick="removeTreatmentPlanField(${index})">移除</button>`;
+        return `<div class="plan-field${recommended ? " recommended" : ""}">
+          <div class="plan-field-head"><label for="treatmentPlanInput${index}">${roleLabel}</label>${trailing}</div>
+          <input class="treatment-plan-input" id="treatmentPlanInput${index}" data-plan-index="${index}" type="text" maxlength="200" value="${escapeHtml(plan)}" placeholder="${recommended ? "填写推荐的治疗或手术方案名称" : "填写备选治疗方案名称"}">
+        </div>`;
+      }).join("");
+      const count = values.length;
+      const addButton = document.getElementById("addTreatmentPlanButton");
+      if (addButton) addButton.textContent = `＋ 添加备选方案（当前 ${count} 个）`;
+    }
+
+    function addTreatmentPlanField() {
+      const plans = collectTreatmentPlans();
+      plans.push("");
+      renderTreatmentPlanFields(plans);
+      document.querySelector(`.treatment-plan-input[data-plan-index="${plans.length - 1}"]`)?.focus();
+    }
+
+    function removeTreatmentPlanField(index) {
+      const plans = collectTreatmentPlans();
+      if (plans.length <= 2) {
+        showToast("至少保留推荐方案和一个备选方案");
+        return;
+      }
+      plans.splice(index, 1);
+      renderTreatmentPlanFields(plans);
+      const nextIndex = Math.min(index, plans.length - 1);
+      document.querySelector(`.treatment-plan-input[data-plan-index="${nextIndex}"]`)?.focus();
+    }
+
     function openOutputConfig(type) {
       const remembered = rememberedConfigs[type] || {};
-      const selected = remembered.modules || outputModuleOptions[type] || [];
+      const rememberedModules = Array.isArray(remembered.modules)
+        ? remembered.modules.map(module => type === "consent" ? normalizeConsentModuleName(module) : module)
+        : null;
+      const selected = rememberedModules || outputModuleOptions[type] || [];
       document.getElementById("configTypeLabel").textContent = outputTypeLabels[type] || "病历文书";
       document.getElementById("configModules").innerHTML = (outputModuleOptions[type] || []).map(module =>
         `<label class="module-check"><input type="checkbox" value="${escapeHtml(module)}" ${selected.includes(module) ? "checked" : ""}><span>${escapeHtml(module)}</span></label>`
@@ -1567,6 +1668,10 @@
         remembered.supplementalNarrative || "";
       document.getElementById("globalWritingSkill").textContent =
         getGlobalWritingSkillLabel();
+      const isConsent = type === "consent";
+      const plansSection = document.getElementById("consentPlansSection");
+      plansSection.hidden = !isConsent;
+      if (isConsent) renderTreatmentPlanFields(initialTreatmentPlans(remembered));
       document.getElementById("rememberPromptCheck").checked = false;
       document.getElementById("onlineResearchToggle").checked =
         remembered.onlineResearch ?? ["admission", "first", "difficult"].includes(type);
@@ -1599,11 +1704,26 @@
         return;
       }
       const prompts = Array.from(document.querySelectorAll(".preset-chip.active")).map(button => button.dataset.preset);
+      let treatmentPlans = [];
+      if (pendingOutputType === "consent") {
+        const validation = validateTreatmentPlans(collectTreatmentPlans());
+        if (!validation.ok) {
+          showToast(validation.message);
+          const invalidInput = document.querySelector(
+            `.treatment-plan-input[data-plan-index="${validation.invalidIndex ?? 0}"]`
+          );
+          invalidInput?.focus();
+          invalidInput?.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+        treatmentPlans = validation.plans;
+      }
       const config = {
         modules,
         prompts,
         supplementalNarrative: document.getElementById("supplementalNarrativeInput").value.trim(),
         customPrompt: document.getElementById("customPromptInput").value.trim(),
+        treatmentPlans,
         onlineResearch: document.getElementById("onlineResearchToggle").checked
       };
       outputConfigs[pendingOutputType] = config;
@@ -1688,7 +1808,7 @@
       }
     }
 
-    function requestNativeGeneration(type, config, plans = []) {
+    function requestNativeGeneration(type, config) {
       const callbackId = `medical-${Date.now()}-${Math.random().toString(16).slice(2)}`;
       const promptLabels = config.prompts
         .map(id => builtInPrompts.find(item => item[0] === id)?.[1])
@@ -1704,7 +1824,9 @@
         customPrompt: config.customPrompt || "",
         sourceInputs,
         previousOutputs: collectPreviousOutputs(),
-        plans,
+        plans: type === "consent" && Array.isArray(config.treatmentPlans)
+          ? config.treatmentPlans
+          : [],
         onlineResearch: Boolean(config.onlineResearch),
         searchQuery: [patient.meta, ...sourceInputs.slice(0, 3)].join(" ").slice(0, 700)
       };
@@ -1753,23 +1875,89 @@
       }));
     }
 
+    function missingRequiredModules(type, config, sections) {
+      if (type === "consent") return missingConsentModules(config, sections);
+      const present = new Set(sections.map(section => section.title));
+      return (config.modules || []).filter(title => !present.has(title));
+    }
+
+    async function ensureConsentSectionsComplete(config, sections) {
+      const plans = Array.isArray(config.treatmentPlans) ? config.treatmentPlans : [];
+      let normalized = normalizeConsentSections(sections, plans);
+      let missing = missingConsentModules(config, normalized);
+      if (missing.length > 0) {
+        const retry = await requestNativeGeneration("consent", {
+          ...config,
+          modules: missing,
+          customPrompt: [config.customPrompt, consentRetryInstruction(missing, plans)]
+            .filter(Boolean)
+            .join("\n")
+        });
+        if (!retry.success) throw new Error(retry.message || "手术同意书补全生成失败");
+        normalized = mergeConsentRetrySections(
+          normalized,
+          parseGeneratedSections(retry.payload),
+          missing,
+          plans
+        );
+      }
+      const remaining = missingConsentModules(config, normalized);
+      if (remaining.length > 0) {
+        throw new Error(`手术同意书生成不完整：${remaining.join("、")}，请重试`);
+      }
+
+      const selected = new Set(
+        (config.modules || []).map(normalizeConsentModuleName)
+      );
+      if (selected.has(CONSENT_DISEASE_TITLE)) {
+        let disease = normalized.find(section => section.title === CONSENT_DISEASE_TITLE);
+        let count = disease ? countChineseCharacters(disease.content) : 0;
+        if (!disease || count < 200 || count > 300) {
+          const retry = await requestNativeGeneration("consent", {
+            ...config,
+            modules: [CONSENT_DISEASE_TITLE],
+            customPrompt: [
+              config.customPrompt,
+              `疾病介绍必须严格为200至300个汉字（标点、数字、英文不计），当前为${count}个汉字。请只重写疾病介绍，保持原有患者事实，不添加资料中没有的内容。`
+            ].filter(Boolean).join("\n")
+          });
+          if (!retry.success) throw new Error(retry.message || "疾病介绍长度修正生成失败");
+          normalized = mergeConsentRetrySections(
+            normalized,
+            parseGeneratedSections(retry.payload),
+            [CONSENT_DISEASE_TITLE],
+            plans
+          );
+          disease = normalized.find(section => section.title === CONSENT_DISEASE_TITLE);
+          count = disease ? countChineseCharacters(disease.content) : 0;
+          if (!disease || count < 200 || count > 300) {
+            throw new Error(`疾病介绍需为200至300个汉字（当前${count}个），请重试或调整患者资料`);
+          }
+        }
+      }
+      return normalized;
+    }
+
     async function generateNativeDocument(type, config) {
       const result = await requestNativeGeneration(type, config);
       if (!result.success) return;
       try {
         let sections = parseGeneratedSections(result.payload);
-        const present = new Set(sections.map(section => section.title));
-        const missing = config.modules.filter(title => !present.has(title));
-        if (missing.length > 0) {
-          const retry = await requestNativeGeneration(type, {
-            ...config,
-            modules: missing,
-            customPrompt: [config.customPrompt, "必须完整生成本次所有缺失栏目，不得省略，不得输出占位说明。"].filter(Boolean).join("\n")
-          });
-          if (retry.success) {
-            const retriedSections = parseGeneratedSections(retry.payload);
-            const retriedTitles = new Set(retriedSections.map(section => section.title));
-            sections = sections.filter(section => !retriedTitles.has(section.title)).concat(retriedSections);
+        if (type === "consent") {
+          sections = await ensureConsentSectionsComplete(config, sections);
+        } else {
+          const missing = missingRequiredModules(type, config, sections);
+          if (missing.length > 0) {
+            const retry = await requestNativeGeneration(type, {
+              ...config,
+              modules: missing,
+              customPrompt: [config.customPrompt, "必须完整生成本次所有缺失栏目，不得省略，不得输出占位说明。"].filter(Boolean).join("\n")
+            });
+            if (retry.success) {
+              const retriedSections = parseGeneratedSections(retry.payload);
+              const retriedTitles = new Set(retriedSections.map(section => section.title));
+              sections = sections.filter(section => !retriedTitles.has(section.title)).concat(retriedSections);
+            }
           }
         }
         const record = createWorkspaceDocument(type, config, sections);
@@ -1778,7 +1966,7 @@
         showToast("生成完成，尚未保存到患者详情");
       } catch (error) {
         document.getElementById("generationOverlay").classList.add("open");
-        document.getElementById("generationTitle").textContent = "生成结果解析失败";
+        document.getElementById("generationTitle").textContent = "生成结果未通过校验";
         document.getElementById("generationStage").classList.add("error");
         document.getElementById("generationStage").textContent = error.message;
         document.getElementById("generationCloseButton").disabled = false;
@@ -1811,6 +1999,58 @@
       return record;
     }
 
+    // BEGIN CONSENT-PURE-RULES
+    const CONSENT_DISEASE_TITLE = "疾病介绍";
+    const CONSENT_PLAN_MODULE = "治疗方案比较";
+    const CONSENT_RISK_TITLE = "手术风险";
+
+    function normalizeConsentModuleName(value) {
+      const name = String(value || "").trim();
+      if (name === "方案比较" || name === "治疗方案比较") return CONSENT_PLAN_MODULE;
+      if (name === "手术相关风险" || name === "手术风险") return CONSENT_RISK_TITLE;
+      if (name === "疾病的介绍" || name === "疾病介绍" || name === "疾病简介") return CONSENT_DISEASE_TITLE;
+      return name;
+    }
+
+    function countChineseCharacters(text) {
+      return (String(text || "").match(/[\u3400-\u4dbf\u4e00-\u9fff]/g) || []).length;
+    }
+
+    function validateTreatmentPlans(input) {
+      const plans = Array.isArray(input) ? input.map(value => String(value || "").trim()) : [];
+      if (plans.length < 2) {
+        return { ok: false, message: "请至少填写推荐方案和一个备选方案", plans, invalidIndex: plans.length };
+      }
+      for (let index = 0; index < plans.length; index += 1) {
+        if (!plans[index]) {
+          return {
+            ok: false,
+            message: index === 0 ? "请填写推荐方案" : `请填写备选方案 ${index + 1}`,
+            plans,
+            invalidIndex: index
+          };
+        }
+      }
+      const seen = new Set();
+      for (let index = 0; index < plans.length; index += 1) {
+        const key = plans[index].replace(/\s+/g, "").toLowerCase();
+        if (seen.has(key)) {
+          return {
+            ok: false,
+            message: `治疗方案不能重复：“${plans[index]}”`,
+            plans,
+            invalidIndex: index
+          };
+        }
+        seen.add(key);
+      }
+      return { ok: true, message: "", plans, invalidIndex: -1 };
+    }
+
+    function canonicalConsentPlanTitle(index, name) {
+      return `方案${index + 1}（${index === 0 ? "推荐" : "备选"}）：${String(name || "").trim()}`;
+    }
+
     function planNumberFromTitle(title) {
       const normalized = String(title || "").trim().replace(/\s+/g, "");
       const arabic = normalized.match(/^方案([0-9]+)/);
@@ -1829,19 +2069,142 @@
       return tens * 10 + ones;
     }
 
+    function isConsentPlanSection(section) {
+      return planNumberFromTitle(section?.title) !== 9999;
+    }
+
+    function consentPlanSectionHasProsAndCons(section) {
+      const content = String(section?.content || "");
+      return content.includes("优点") && content.includes("缺点");
+    }
+
+    function normalizeConsentSectionTitle(title) {
+      const raw = String(title || "").trim();
+      const normalized = normalizeConsentModuleName(raw);
+      if (normalized === CONSENT_DISEASE_TITLE) return CONSENT_DISEASE_TITLE;
+      if (normalized === CONSENT_RISK_TITLE) return CONSENT_RISK_TITLE;
+      return raw;
+    }
+
+    function normalizeConsentSections(sections, plans = []) {
+      const planNames = Array.isArray(plans)
+        ? plans.map(value => String(value || "").trim())
+        : [];
+      const normalized = [];
+      for (const section of Array.isArray(sections) ? sections : []) {
+        const rawTitle = String(section?.title || "").trim();
+        const content = String(section?.content || "").trim();
+        if (!rawTitle) continue;
+        const moduleName = normalizeConsentModuleName(rawTitle);
+        if (moduleName === CONSENT_PLAN_MODULE) continue;
+        const title = moduleName === CONSENT_DISEASE_TITLE
+          ? CONSENT_DISEASE_TITLE
+          : moduleName === CONSENT_RISK_TITLE
+            ? CONSENT_RISK_TITLE
+            : rawTitle;
+        normalized.push({ ...section, title, content });
+      }
+      const planItems = normalized
+        .map((section, index) => ({ section, index }))
+        .filter(item => isConsentPlanSection(item.section))
+        .sort((a, b) => {
+          const diff = planNumberFromTitle(a.section.title) - planNumberFromTitle(b.section.title);
+          return diff || a.index - b.index;
+        });
+      const planSet = new Set(planItems.map(item => item.section));
+      const others = normalized.filter(section => !planSet.has(section));
+      const planSections = planItems.map(item => ({ ...item.section }));
+      if (planNames.length > 0) {
+        planSections.forEach((section, index) => {
+          if (index < planNames.length) section.title = canonicalConsentPlanTitle(index, planNames[index]);
+        });
+      }
+      return [...others, ...planSections];
+    }
+
+    function missingConsentModules(config, sections) {
+      const selected = new Set(
+        (Array.isArray(config?.modules) ? config.modules : []).map(normalizeConsentModuleName)
+      );
+      const normalized = normalizeConsentSections(sections, config?.treatmentPlans || []);
+      const plans = Array.isArray(config?.treatmentPlans)
+        ? config.treatmentPlans.map(value => String(value || "").trim()).filter(Boolean)
+        : [];
+      const missing = [];
+      if (
+        selected.has(CONSENT_DISEASE_TITLE) &&
+        !normalized.some(section => section.title === CONSENT_DISEASE_TITLE)
+      ) {
+        missing.push(CONSENT_DISEASE_TITLE);
+      }
+      if (selected.has(CONSENT_PLAN_MODULE)) {
+        const planSections = normalized.filter(isConsentPlanSection);
+        const complete = plans.length >= 2 &&
+          planSections.length === plans.length &&
+          planSections.every(consentPlanSectionHasProsAndCons);
+        if (!complete) missing.push(CONSENT_PLAN_MODULE);
+      }
+      if (
+        selected.has(CONSENT_RISK_TITLE) &&
+        !normalized.some(section => section.title === CONSENT_RISK_TITLE)
+      ) {
+        missing.push(CONSENT_RISK_TITLE);
+      }
+      return missing;
+    }
+
+    function consentRetryInstruction(missing, plans) {
+      const planNames = Array.isArray(plans)
+        ? plans.map(value => String(value || "").trim()).filter(Boolean)
+        : [];
+      const instructions = [];
+      if (missing.includes(CONSENT_DISEASE_TITLE)) {
+        instructions.push("必须生成独立 section，title 精确为“疾病介绍”，内容为200至300个汉字（标点、数字、英文不计）。");
+      }
+      if (missing.includes(CONSENT_PLAN_MODULE)) {
+        const titles = planNames.map((name, index) => canonicalConsentPlanTitle(index, name)).join("；");
+        instructions.push(
+          `必须按顺序为 ${planNames.length} 个方案各生成一个 section，标题依次为：${titles}。每个 section 必须同时包含“优点：”和“缺点：”，不得漏项、合并、增删或重排。`
+        );
+      }
+      if (missing.includes(CONSENT_RISK_TITLE)) {
+        instructions.push("必须生成独立 section，title 精确为“手术风险”，只写第一项推荐方案的风险，不写备选方案风险。");
+      }
+      return instructions.join("\n");
+    }
+
+    function mergeConsentRetrySections(current, retry, retryModules, plans) {
+      const modules = new Set((retryModules || []).map(normalizeConsentModuleName));
+      const planNames = Array.isArray(plans) ? plans : [];
+      const kept = normalizeConsentSections(current, planNames).filter(section => {
+        if (modules.has(CONSENT_DISEASE_TITLE) && section.title === CONSENT_DISEASE_TITLE) return false;
+        if (modules.has(CONSENT_PLAN_MODULE) && isConsentPlanSection(section)) return false;
+        if (modules.has(CONSENT_RISK_TITLE) && section.title === CONSENT_RISK_TITLE) return false;
+        return true;
+      });
+      const added = normalizeConsentSections(retry, planNames).filter(section => {
+        if (modules.has(CONSENT_DISEASE_TITLE)) return section.title === CONSENT_DISEASE_TITLE;
+        if (modules.has(CONSENT_PLAN_MODULE)) return isConsentPlanSection(section);
+        if (modules.has(CONSENT_RISK_TITLE)) return section.title === CONSENT_RISK_TITLE;
+        return false;
+      });
+      return normalizeConsentSections([...kept, ...added], planNames);
+    }
+
     function renderableSections(record) {
-      const selected = record.config?.modules || record.sections.map(section => section.title);
+      const selected = (record.config?.modules || record.sections.map(section => section.title))
+        .map(normalizeConsentModuleName);
       if (record.type === "consent") {
         const ordered = [];
-        if (selected.includes("疾病介绍")) {
-          const disease = record.sections.find(section => section.title === "疾病介绍");
+        if (selected.includes(CONSENT_DISEASE_TITLE)) {
+          const disease = record.sections.find(section => section.title === CONSENT_DISEASE_TITLE);
           if (disease) ordered.push(disease);
         }
-        if (selected.includes("方案比较")) {
+        if (selected.includes(CONSENT_PLAN_MODULE)) {
           const seenPlans = new Set();
           record.sections
             .map((section, index) => ({ section, index }))
-            .filter(item => /^方案[一二三四五六七八九十两0-9]+/.test(item.section.title.trim()))
+            .filter(item => isConsentPlanSection(item.section))
             .sort((a, b) => {
               const numberDiff =
                 planNumberFromTitle(a.section.title) - planNumberFromTitle(b.section.title);
@@ -1857,8 +2220,9 @@
               ordered.push(item.section);
             });
         }
-        if (selected.includes("手术相关风险")) {
-          const risk = record.sections.find(section => section.title === "手术相关风险");
+        if (selected.includes(CONSENT_RISK_TITLE)) {
+          const risk = record.sections.find(section => section.title === CONSENT_RISK_TITLE)
+            || record.sections.find(section => normalizeConsentSectionTitle(section.title) === CONSENT_RISK_TITLE);
           if (risk) ordered.push(risk);
         }
         return ordered;
@@ -1867,6 +2231,7 @@
       const ordered = selected.map(title => byTitle.get(title)).filter(Boolean);
       return ordered.length ? ordered : record.sections;
     }
+    // END CONSENT-PURE-RULES
 
     function renderWorkspaceDocument(record) {
       document.getElementById("emptyOutput").style.display = "none";
@@ -2244,9 +2609,12 @@
 
     function sectionHtml(title, copy) {
       const safeTitle = escapeHtml(title);
+      const charTarget = title === CONSENT_DISEASE_TITLE
+        ? `<span class="char-target">${countChineseCharacters(copy)} 个汉字</span>`
+        : "";
       return `
         <section class="section-block">
-          <div class="section-title-row"><h4 class="section-title">${safeTitle}</h4><span class="required">必填</span></div>
+          <div class="section-title-row"><h4 class="section-title">${safeTitle}</h4><span class="required">必填</span>${charTarget}</div>
           <p class="section-copy">${copy}</p>
           <div class="prompt-row">
             <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>

@@ -56,7 +56,7 @@ class MedicalRecordWorkspaceActivity : AppCompatActivity() {
                 "首次病程记录必须完整生成所选的诊疗计划栏目；诊疗计划依据已给资料形成原则性检查、评估、治疗和观察计划，不得省略，也不得写待补充。" +
                 "首次病程的诊疗计划应把医生给出的治疗方向扩展为可执行的检查、病情监测、中医治则治法、西医处理原则和复评安排，但不得自动开具具体处方。" +
                 "入院记录和首次病程可以使用联网检索的指南、综述和中医病证资料完善鉴别诊断与诊疗计划；网络资料只能补充医学知识，不能据此虚构本患者的症状、舌脉、检查结果或诊断。" +
-                "生成手术同意书时，必须从左侧全部资料和本次补充自然语言资料中共同识别医生提出的推荐手术方案与全部备选方案，数量和名称不固定，不得要求医生另外逐项填写。疾病介绍目标为200至300个中文字符；识别到几个方案就逐项生成几个方案的优点和缺点，并生成与患者情况和术式相关的手术风险。" +
+                "生成手术同意书时，只使用医生在“治疗方案（按顺序填写）”中给出的方案：第1项是推荐方案，其后各项均为备选方案，数量、名称和顺序必须原样保留，不得从其他资料推断、增删、合并或重排。疾病介绍只依据已有患者资料，长度为200至300个汉字（标点、数字和英文不计），不得虚构。治疗方案比较必须按医生给出的顺序逐项生成，第一项明确标为推荐方案，每个方案都列出优点和缺点；手术风险只针对第一项推荐方案，并结合患者情况和推荐方案，不混入备选方案的风险。" +
                 "不得自动开具具体处方。输出必须是合法 JSON 对象。"
 
         fun intentFor(
@@ -345,6 +345,11 @@ class MedicalRecordWorkspaceActivity : AppCompatActivity() {
                         .orEmpty()
                         .ifBlank { provider.defaultModel }
                     val request = JSONObject(requestJson)
+                    if (request.optString("documentType") == "手术同意书" &&
+                        treatmentPlansFrom(request).size < 2
+                    ) {
+                        error("手术同意书需要至少填写推荐方案和一个备选方案")
+                    }
                     val references = if (request.optBoolean("onlineResearch", false)) {
                         MedicalReferenceSearch.search(
                             request.optString("searchQuery"),
@@ -402,6 +407,16 @@ class MedicalRecordWorkspaceActivity : AppCompatActivity() {
             activity.runOnUiThread { activity.stopNativeOutput() }
         }
 
+        private fun treatmentPlansFrom(request: JSONObject): List<String> {
+            val array = request.optJSONArray("plans") ?: return emptyList()
+            return buildList {
+                for (index in 0 until array.length()) {
+                    val plan = array.optString(index).trim().take(200)
+                    if (plan.isNotEmpty()) add(plan)
+                }
+            }
+        }
+
         private fun buildGenerationPrompt(request: JSONObject, references: String): String {
             val patient = request.optJSONObject("patient")
             val documentType = request.optString("documentType")
@@ -411,7 +426,25 @@ class MedicalRecordWorkspaceActivity : AppCompatActivity() {
             val customPrompt = request.optString("customPrompt")
             val sourceInputs = jsonArrayToText(request.optJSONArray("sourceInputs"))
             val previousOutputs = jsonArrayToText(request.optJSONArray("previousOutputs"))
-            val plans = jsonArrayToText(request.optJSONArray("plans"))
+            val treatmentPlans = treatmentPlansFrom(request)
+            val treatmentPlanText = treatmentPlans.mapIndexed { index, plan ->
+                val role = if (index == 0) "推荐方案" else "备选方案 ${index + 1}"
+                "${index + 1}. $role：$plan"
+            }.joinToString("\n").ifBlank { "无" }
+            val consentRules = if (documentType == "手术同意书") {
+                val plannedSections = treatmentPlans.mapIndexed { index, plan ->
+                    "方案${index + 1}（${if (index == 0) "推荐" else "备选"}）：$plan"
+                }.joinToString("；")
+                """
+                    手术同意书专用返回规则（优先于上方通用 title 规则）：
+                    1. 若本次栏目包含“疾病介绍”：必须返回一个 section，title 精确为“疾病介绍”；content 必须为200至300个汉字（标点、数字和英文不计），只使用已录入的患者资料。
+                    2. 若本次栏目包含“治疗方案比较”：必须按以下顺序拆成 ${treatmentPlans.size} 个独立 section，标题精确为：${plannedSections}。每个 section 的 content 必须同时写明“优点：”和“缺点：”；不得漏项、合并、增加、删除或重排方案。
+                    3. 若本次栏目包含“手术风险”：必须返回一个 section，title 精确为“手术风险”；content 只讨论第一项推荐方案“${treatmentPlans.firstOrNull().orEmpty()}”与该患者相关的风险，不得混入备选方案的风险。
+                    4. “治疗方案比较”本身不是单个 section 标题，不要额外返回“方案比较”或“治疗方案比较”的分组 section。
+                """.trimIndent()
+            } else {
+                ""
+            }
             val writingSkills = WritingSkillStore.selected(activity)
             val skillName = writingSkills.joinToString("、") { it.name }
             val skillMarkdown = WritingSkillStore.promptMarkdown(activity)
@@ -433,8 +466,8 @@ class MedicalRecordWorkspaceActivity : AppCompatActivity() {
                 医师附加输出要求：
                 $customPrompt
 
-                医生录入的手术方案（仅手术同意书使用）：
-                $plans
+                医生按顺序录入的治疗方案（仅手术同意书使用；第1项是推荐方案，其后均为备选方案；必须原样使用）：
+                $treatmentPlanText
 
                 医生已启用的 Markdown Skill（${writingSkills.size} 个）：${skillName.ifBlank { "无" }}
                 ${skillMarkdown.ifBlank { "无" }}
@@ -459,12 +492,8 @@ class MedicalRecordWorkspaceActivity : AppCompatActivity() {
                 每个栏目内容应可被医生直接修改。
                 严格按照以下 JSON 返回，不要使用 Markdown 代码块，不要添加 JSON 之外的文字：
                 {"sections":[{"title":"栏目名称","content":"栏目正文"}]}
-                数组中的 title 必须与上面选中的栏目名称一致，并按原顺序返回。
-                ${if (documentType == "手术同意书") {
-                    "手术同意书的“方案比较”必须拆成多个独立 section，标题依次使用“方案一：具体方案名”“方案二：具体方案名”“方案三：具体方案名”等；数量以自然语言资料中实际识别到的方案数量为准，不得固定为三个。每个方案 section 的 content 必须同时包含优点和缺点。"
-                } else {
-                    ""
-                }}
+                数组中的 title 必须与上面选中的栏目名称一致，并按原顺序返回；手术同意书的“治疗方案比较”按下方专用规则拆分为方案 section。
+                $consentRules
             """.trimIndent()
         }
 

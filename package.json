@@ -1,0 +1,23 @@
+{
+  "name": "carekey-clinical-tooling",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CareKey Clinical 的本地规格与菜单需求地图工具链，不参与 Android 构建。",
+  "packageManager": "pnpm@11.28.5",
+  "scripts": {
+    "menu-map:build": "node tools/menu-map/build.mjs",
+    "menu-map:check": "node tools/menu-map/build.mjs --check",
+    "menu-map:serve": "node tools/menu-map/serve.mjs",
+    "menu-map:test": "node --test --test-isolation=none tools/menu-map/test/*.test.mjs",
+    "consent:test": "node --test --test-isolation=none tools/consent-document/test/*.test.mjs",
+    "openspec": "openspec",
+    "spec:validate": "openspec validate --all --strict"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.5.0"
+  },
+  "engines": {
+    "node": ">=22.20.0"
+  }
+}
